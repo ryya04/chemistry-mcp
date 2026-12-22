@@ -1,0 +1,19 @@
+/* Each token takes the host's MCP Apps style variable first, and our own
+   light and dark value when the host sends none. */
+:root {
+  color-scheme: light dark;
+  --ink: var(--color-text-primary, light-dark(#1a1a18, #f3f2ee));
+  --ink-2: var(--color-text-secondary, light-dark(#5f5e5a, #b4b2a9));
+  --wash: var(--color-background-tertiary, light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1)));
+  --ring: var(--color-ring-primary, light-dark(#2563eb, #7aa7ff));
+  --font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", sans-serif);
+  /* Structures are always lettered in a plain sans, whatever the host's font. */
+  --atom-font: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
+  /* Colour means one thing here: which functional group. */
+  --h0: light-dark(#b3372b, #ff8f80);
+  --h1: light-dark(#1f63b5, #7db4ff);
+  --h2: light-dark(#8a5a00, #eab54a);
+  --h3: light-dark(#23743a, #6fcf87);
+  --h4: light-dark(#7a43b0, #c9a0ff);
+  --h5: light-dark(#0e7078, #5fcbd3);
+}
