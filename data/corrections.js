@@ -1,0 +1,38 @@
+// What the package `chemicals` leaves out or gets wrong. Kept short on purpose:
+// a pointer to a molecule it already has comes before a structure of our own.
+
+// A name, and the PubChem CID (in the package) it should mean.
+export const POINTERS = {
+  // The package points these at the form without R/S.
+  glucose: 5793, "d-glucose": 5793, dextrose: 5793, "d-ribose": 5311110, "vitamin d3": 5283710, cholecalciferol: 5283710,
+  // A plain amino acid name means the L form, as in textbooks and proteins.
+  alanine: 5950, arginine: 6322, asparagine: 6267, "aspartic acid": 5960, "glutamic acid": 33032,
+  isoleucine: 6306, leucine: 6106, methionine: 6137, phenylalanine: 6140, proline: 145742, threonine: 6288,
+  // Short names it leaves out, or gives to several molecules.
+  thf: 8028, hydrogen: 783,
+};
+
+// Names that would draw the wrong thing: they are not one small molecule.
+export const NOT_ONE_MOLECULE = ["dna", "rna"];
+
+// Molecules the package lacks, or has only without R/S. Copied from ChEMBL
+// (CC BY-SA 3.0, https://www.ebi.ac.uk/chembl/). `replaces` is the PubChem CID
+// of the package's incomplete version, whose names move to this one.
+export const EXTRA = [
+  { chembl: "CHEMBL3", name: "Nicotine", formula: "C10H14N2", smiles: "CN1CCC[C@H]1c1cccnc1", names: ["(S)-nicotine", "(-)-nicotine", "54-11-5"] },
+  { chembl: "CHEMBL485", name: "Codeine", formula: "C18H21NO3", smiles: "COc1ccc2c3c1O[C@H]1[C@@H](O)C=C[C@H]4[C@@H](C2)N(C)CC[C@@]341", names: ["76-57-3"] },
+  { chembl: "CHEMBL370805", name: "Cocaine", formula: "C17H21NO4", smiles: "COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C", names: ["(-)-cocaine", "50-36-2"] },
+  { chembl: "CHEMBL253582", name: "Sucrose", formula: "C12H22O11", smiles: "OC[C@H]1O[C@@](CO)(O[C@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@@H](O)[C@@H]1O", names: ["table sugar", "saccharose"], replaces: 1115 },
+  { chembl: "CHEMBL1534", name: "Riboflavin", formula: "C17H20N4O6", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)CO)c2cc1C", names: ["vitamin b2"], replaces: 1072 },
+  { chembl: "CHEMBL170", name: "Quinine", formula: "C20H24N2O2", smiles: "C=C[C@H]1CN2CC[C@H]1C[C@H]2[C@H](O)c1ccnc2ccc(OC)cc12", names: ["130-95-0"] },
+  { chembl: "CHEMBL227934", name: "Strychnine", formula: "C21H22N2O2", smiles: "O=C1C[C@@H]2OCC=C3CN4CC[C@]56c7ccccc7N1[C@H]5[C@H]2[C@H]3C[C@H]46", names: ["57-24-9"] },
+  { chembl: "CHEMBL190461", name: "Cannabidiol", formula: "C21H30O2", smiles: "C=C(C)[C@@H]1CCC(C)=C[C@H]1c1c(O)cc(CCCCC)cc1O", names: ["cbd", "(-)-cannabidiol", "13956-29-1"] },
+  { chembl: "CHEMBL25719", name: "Geraniol", formula: "C10H18O", smiles: "CC(C)=CCC/C(C)=C/CO", names: ["106-24-1"] },
+  { chembl: "CHEMBL14830", name: "Adenosine diphosphate", formula: "C10H15N5O10P2", smiles: "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O", names: ["adp", "58-64-0"] },
+  { chembl: "CHEMBL1232653", name: "Flavin adenine dinucleotide", formula: "C27H33N9O15P2", smiles: "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)OP(=O)(O)OC[C@H]3O[C@@H](n4cnc5c(N)ncnc54)[C@H](O)[C@@H]3O)c2cc1C", names: ["fad"] },
+  { chembl: "CHEMBL8", name: "Ciprofloxacin", formula: "C17H18FN3O3", smiles: "O=C(O)c1cn(C2CC2)c2cc(N3CCNCC3)c(F)cc2c1=O", names: ["cipro"] },
+  { chembl: "CHEMBL809", name: "Sertraline", formula: "C17H17Cl2N", smiles: "CN[C@H]1CC[C@@H](c2ccc(Cl)c(Cl)c2)c2ccccc21", names: ["zoloft"] },
+  { chembl: "CHEMBL192", name: "Sildenafil", formula: "C22H30N6O4S", smiles: "CCCc1nn(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(C)CC4)ccc3OCC)nc12", names: ["viagra"] },
+  { chembl: "CHEMBL1487", name: "Atorvastatin", formula: "C33H35FN2O5", smiles: "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O", names: ["lipitor"] },
+  { chembl: "CHEMBL1064", name: "Simvastatin", formula: "C25H38O5", smiles: "CCC(C)(C)C(=O)O[C@H]1C[C@@H](C)C=C2C=C[C@H](C)[C@H](CC[C@@H]3C[C@@H](O)CC(=O)O3)[C@H]21", names: ["zocor"] },
+];

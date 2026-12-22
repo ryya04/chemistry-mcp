@@ -49,7 +49,7 @@ export function showMolecule(data) {
   formula(b, data.formula, data.charge);
   $("#facts").replaceChildren(b, ` · ${data.mass.toFixed(2)} g/mol`);
   $("#iupac").textContent = data.iupac && data.iupac.toLowerCase() !== $("h1").textContent.toLowerCase() ? data.iupac : "";
-  $("#notes").textContent = data.warnings?.join(" ") ?? "";
+  $("#notes").textContent = [...(data.warnings ?? []), ...(data.lookedUp === false ? ["Structure written by the assistant, not looked up."] : [])].join(" ");
   data.alt = `2D structure of ${$("h1").textContent}`;
   const useful = {
     groups: data.groups.length > 0,
