@@ -2,7 +2,7 @@
   "name": "chemistry-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server that draws molecules in the chat: 2D structures with functional groups and stereochemistry.",
+  "description": "MCP server that draws molecules in the chat: 2D structures with functional groups and stereochemistry, and 3D models to turn.",
   "type": "module",
   "license": "MIT",
   "bin": {
