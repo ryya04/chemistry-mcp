@@ -27,7 +27,8 @@ async function overHttp(t, lookup) {
 test("a name becomes a drawing, and the assistant reads only the facts", async (t) => {
   const { client } = await overHttp(t, createPubChem({ fetch: reply(CAFFEINE) }));
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((x) => x.name), ["show_molecule"]);
+  assert.deepEqual(tools.map((x) => x.name), ["show_molecule", "molecule_shape"]);
+  assert.deepEqual(tools[1]._meta.ui.visibility, ["app"]);
   const page = await client.readResource({ uri: tools[0]._meta.ui.resourceUri });
   assert.equal(page.contents[0].mimeType, "text/html;profile=mcp-app");
   const result = await client.callTool({ name: "show_molecule", arguments: { name: "caffeine" } });
@@ -37,6 +38,19 @@ test("a name becomes a drawing, and the assistant reads only the facts", async (
   assert.equal(value.atoms, undefined);
   assert.ok(result.content[0].text.length < 500);
   assert.equal(result._meta["chemistry-mcp/molecule"].atoms.length, 14);
+});
+
+test("the page gets a 3D shape for the molecule it was given", async (t) => {
+  const { client } = await overHttp(t);
+  const drawn = await client.callTool({ name: "show_molecule", arguments: { smiles: "OCC" } });
+  const { smiles } = drawn._meta["chemistry-mcp/molecule"];
+  const result = await client.callTool({ name: "molecule_shape", arguments: { smiles } });
+  assert.equal(result.structuredContent.atoms.length, 9);
+  assert.equal(result.structuredContent.bonds.length, 8);
+  assert.ok(result.content[0].text.length < 100);
+  const bad = await client.callTool({ name: "molecule_shape", arguments: { smiles: "C1CC1(" } });
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0].text, /Invalid SMILES/);
 });
 
 test("a wrong secret is a 404", async (t) => {

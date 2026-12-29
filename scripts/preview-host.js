@@ -19,6 +19,7 @@ const args = Object.fromEntries(["name", "smiles", "title"].flatMap((k) => (quer
 const bridge = new AppBridge(client, { name: "preview", version: "0.0.0" }, { serverTools: {} }, {
   hostContext: { theme, displayMode: "inline", availableDisplayModes: ["inline"], platform: "web" },
 });
+bridge.oncalltool = (params) => client.callTool(params);
 bridge.onsizechange = ({ height }) => height && (frame.style.height = `${height}px`);
 bridge.oninitialized = async () => {
   await bridge.sendToolInput({ arguments: args });
