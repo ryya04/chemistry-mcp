@@ -45,6 +45,8 @@ test("a doubtful name is left out, not guessed", () => {
   is("gypsum", "CaH4SO6");
   is("boc-l-ser-oh", "C8H15NO5", (mol) => mol.stereo.join().endsWith("S"));
   is("(r)-(-)-2-amino-2-phenylethanol", "C8H11NO", (mol) => mol.stereo.join().endsWith("R"));
+  is("acetate", "C2H3O2", (mol) => mol.charge === -1); // the ion, not acetic acid
+  is("sulfate", "SO4", (mol) => mol.charge === -2);
   is("trans-2-butene", "C4H8", (mol) => mol.stereo.join().endsWith("E"));
   is("3-hexene", "C6H12", (mol, found) => !/cis|trans/i.test(found.name));
   is("l-lactic acid", "C3H6O3", (mol) => mol.stereo.length === 1);
@@ -53,7 +55,7 @@ test("a doubtful name is left out, not guessed", () => {
     "polyethylene", "polystyrene", "PEG", "silicone", "bakelite", "polymer", // polymers
     "PCC", "la", "sn", "EDC", // short names with another meaning
     "carboplatin", "Fe3O4", "silver phosphate", "sodium cyanoborohydride", "tributyltin hydride", "lithium nitride", // structures the package has wrong
-    "magnesium chloride hexahydrate", "trans-3-hexene", "acetate", "glutamate", "carbon", "percocet", "DNA", "gulose", "3-epivitamin D3",
+    "magnesium chloride hexahydrate", "trans-3-hexene", "glutamate", "carbon", "percocet", "DNA", "gulose", "3-epivitamin D3",
   ]) assert.equal(lookup(name), undefined, name);
 });
 
