@@ -15,7 +15,8 @@
     "test": "node --test",
     "start": "node bin/chemistry-mcp.js --http",
     "build:ui": "node scripts/build-ui.js",
-    "ui:preview": "node scripts/preview-ui.js"
+    "ui:preview": "node scripts/preview-ui.js",
+    "build:names": "node scripts/build-names.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
