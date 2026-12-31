@@ -17,7 +17,7 @@ const NONMETALS = new Set(["H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", 
 const NOBLE = new Set(["He", "Ne", "Ar", "Kr", "Xe", "Rn"]);
 // Bonds each atom should have. Fewer means a radical the package did not
 // intend: its SMILES lost hydrogens. N and O are left out (NO, NO2, TEMPO).
-const BONDS = { C: { 0: [4], 1: [3], "-1": [3] }, B: { 0: [3], "-1": [4] }, Si: { 0: [4] }, Ge: { 0: [4] }, Sn: { 0: [2, 4] } };
+const BONDS = { C: { 0: [4], 1: [3], "-1": [3] }, B: { 0: [3], "-1": [4] }, Al: { 0: [3], "-1": [4] }, Si: { 0: [4] }, Ge: { 0: [4] }, Sn: { 0: [2, 4] } };
 
 // Either { why } for a structure to leave out, or what the name rules need:
 // R, S, E, Z counts, open stereo, charge and the number of waters.
@@ -57,6 +57,8 @@ export function check(smiles, formula) {
     for (const [i, a] of atoms.entries()) {
       const allowed = BONDS[a.e]?.[a.q ?? 0];
       if (allowed && valence[i] && !allowed.includes(valence[i])) return { why: "an atom is missing bonds" };
+      // The azide the package writes as [N]N=[N-], ethylarsine as CC[As].
+      if (["N", "P", "As", "S", "Se"].includes(a.e) && !a.q && valence[i] === 1) return { why: "an atom is missing bonds" };
     }
   }
   if (fragments.length > 1) {

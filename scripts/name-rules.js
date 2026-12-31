@@ -15,7 +15,7 @@ const POLYMER = /^poly[ (-]|^poly(ethylene|propylene|styrene|vinyl|acryl|urethan
 const HYDRATES = { mono: 1, di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6, hepta: 7, octa: 8, nona: 9, deca: 10, undeca: 11, dodeca: 12 };
 
 // Short names the package gives to one molecule that students use that way.
-const SHORT = new Set("dmf thf tnt atp adp amp gtp gdp ctp utp udp nad fad dms tfa lsd thc cbd ddt bpa mek ipa dmt mtx bht bha tmb dbu dcc dma nmp msg mvk tca gbl cdi tce rdx nbs ncs dtt bme d2o coa plp sds asa ddq t3 t4 mes gly ala val leu ile pro phe trp met ser thr cys tyr asn gln asp glu lys arg his".split(" "));
+const SHORT = new Set("dmf thf tnt atp adp amp gtp gdp ctp utp udp nad fad dms tfa lsd thc cbd ddt bpa mek ipa dmt mtx bht bha tmb dbu dcc dma nmp msg mvk tca gbl cdi tce rdx nbs ncs dtt bme d2o coa plp sds asa ddq t3 t4 mes hmf tdi nmo iaa dde hmx nta khp vma gmp cmp ump fmn ghb inh vx gly ala val leu ile pro phe trp met ser thr cys tyr asn gln asp glu lys arg his".split(" "));
 const SALT = /(hydrochloride|hcl|hydrobromide|sulfate|sodium|potassium|calcium|citrate|tartrate|maleate|fumarate|phosphate|acetate|nitrate|mesylate|chloride|bromide|iodide)$/;
 
 // Whether a lower-case name spells this formula: "co2" for CO2, "hcl" for HCl.
@@ -33,8 +33,15 @@ function spells(name, formula, at = 0, soFar = "") {
 
 // Stereo labels in a name: R/S and E/Z lists in brackets, D/L, (+)/(-),
 // cis/trans. Lower case, as normal() leaves names.
-const LIST = /(?<![a-z])[(\[]((?:\d*[a-z]?'*)?[rsez]\*?(?:,\s*(?:\d*[a-z]?'*)?[rsez]\*?)*)[)\]]/g;
-const DL = /(^|[\s,;(\[-])(dl|ld|d,l|d|l)(?=-(?!\d)|\(|\)-)/g;
+const LIST = /(?<![a-z])[(\[]((?:\d+[a-z]?'*)?[rsez]\*?(?:,\s*(?:\d+[a-z]?'*)?[rsez]\*?)*)[)\]]/g;
+// "d-2-aminobutyric acid" is a label; "vitamin d-3" and the code "d-50" are not.
+const DL = /(^|[\s,;(\[-])(dl|ld|d,l|d|l)(?=-(?!\d+(?![\d-]))|\(|\)-)/g;
+// "(RS)" is a racemate; "(R,S)" without locants is that or a meso form.
+const BOTH = /(?<![a-z])[(\[](rs|sr|r,s|s,r)[)\]]/;
+// Names of isotope-labelled compounds: "-d4", "deuterio", "(13C)".
+const ISOTOPE = /-d\d{0,2}$|-d\d{1,2}(?![a-z0-9])|\(d\d{1,2}\)|deuter|triti|\([23]h\d+\)|(^|[-(\[ ])(1[1-4]c|15n|1[78]o|10b|3[2-5]s|3[23]p|125i|131i|18f)($|[-)\], ])/;
+// A word that promises an element: "sodium", "disodium", "hydrochloride".
+const PROMISES = new Map([["hydrochloride", "Cl"], ["dihydrochloride", "Cl"], ["hcl", "Cl"], ["chloride", "Cl"], ["hydrobromide", "Br"], ["bromide", "Br"], ["hydroiodide", "I"], ["iodide", "I"], ["fluoride", "F"], ["sulfate", "S"], ["sulphate", "S"], ["bisulfate", "S"], ["sulfite", "S"], ["sulfide", "S"], ["nitrate", "N"], ["nitrite", "N"], ["phosphate", "P"], ["phosphite", "P"], ["ferric", "Fe"], ["ferrous", "Fe"], ["cupric", "Cu"], ["cuprous", "Cu"], ["stannous", "Sn"], ["stannic", "Sn"], ["mercuric", "Hg"], ["mercurous", "Hg"], ["plumbous", "Pb"], ["argentic", "Ag"], ["auric", "Au"]]);
 const SIGN = /\((\+|-|\+\/-|\+-|±)\)/g;
 const CISTRANS = /(?<![a-z])(cis|trans)(?![a-z])/g;
 
@@ -46,6 +53,7 @@ export function labels(name) {
       found[token.replace(/[*\s]/g, "").at(-1)]++;
     }
   }
+  if (BOTH.test(name)) found.unclear = found.racemic = true;
   for (const [, , which] of name.matchAll(DL)) which.length > 1 ? (found.racemic = true) : (found.hand = true);
   for (const [, sign] of name.matchAll(SIGN)) sign.length > 1 || sign === "±" ? (found.racemic = true) : (found.hand = true);
   if (/(?<![a-z])(rac|racemic)(?![a-z])/.test(name)) found.racemic = true;
@@ -75,24 +83,38 @@ export function refuses(name, raw, row, info, all) {
   const written = raw.match(/\(((?:[A-Z][a-z]?\d*){2,})\)$/)?.[1];
   if (written && !TAGS.has(written) && counts(written) !== counts(row.formula)) return "formula in the name";
 
+  // Each element a word promises must be there: "morphine sulfate" has S,
+  // "lithium bicarbonate" has Li.
+  const has = new Set(counts(row.formula).replace(/,\d+/g, "").split(","));
+  for (const word of name.split(/[^a-z]+/)) {
+    const promised = PROMISES.get(word) ?? ELEMENT.get(word.replace(/^(mono|di|tri|tetra|penta|hexa)(?=[a-z]{4})/, ""));
+    if (promised && !has.has(promised)) return "names an element the structure lacks";
+  }
+  if (!title && ISOTOPE.test(name) && !/\[\d+[A-Z]/.test(row.smiles)) return "isotope name, structure without isotopes";
+
   const label = labels(name);
   const centres = info.R + info.S;
   if (label.any) {
     // Where the labels can be counted against the structure, that settles it.
-    const rs = !label.relative && label.r + label.s > 0 && label.r + label.s === centres && !info.openAtoms;
+    // (Equal counts settle it only when all labels are one letter: "(1R,2S)"
+    // and "(1S,2R)" count the same.)
+    const rs = !label.relative && !label.unclear && label.r + label.s > 0 && label.r + label.s === centres && !info.openAtoms;
     const ez = label.e + label.z > 0 && label.e + label.z === info.E + info.Z && !info.openBonds;
+    const settled = (rs && !(label.r && label.s)) || (ez && !(label.e && label.z));
     const side = label.cis + label.trans === 1 && info.E + info.Z === 1 && !centres && !(label.e + label.z);
     if (rs && label.r !== info.R) return "R/S differs";
     if (ez && label.e !== info.E) return "E/Z differs";
     if (side && (label.cis ? info.E : info.Z)) return "cis/trans differs";
-    if (!rs && !ez && !side && !title && all.has(opposite(name)) && opposite(name) !== name) return "opposite name on the same structure";
+    if (label.unclear && centres && !title) return "racemic name, one-handed structure";
+    if (!settled && !side && !title && all.has(opposite(name)) && opposite(name) !== name) return "opposite name on the same structure";
     // "d-treitol" under the title "L-threitol".
     const hand = (text) => text.match(/^(d|l)[-(]/)?.[1] ?? text.match(/, (d|l)-$/)?.[1];
     if (!title && hand(name) && [...row.titles].some((t) => hand(t) && hand(t) !== hand(name))) return "D/L opposite to the title";
     if ((label.hand || label.r + label.s > 0) && !centres) return "handed name, structure without R/S";
     if (label.racemic && centres) return "racemic name, one-handed structure";
     if (label.e + label.z > 0 && !(info.E + info.Z)) return "E/Z name, structure without E/Z";
-    if (label.cis + label.trans > 0 && !(info.E + info.Z) && centres < 2) return "cis/trans name, structure without it";
+    // (Ring cis/trans often sits on centres that carry no R/S: count the marks.)
+    if (label.cis + label.trans > 0 && !(info.E + info.Z) && centres < 2 && (row.smiles.match(/@+/g) ?? []).length < 2) return "cis/trans name, structure without it";
   }
 
   // "bupropion" on a structure titled "bupropion hydrochloride".
@@ -104,9 +126,9 @@ export function refuses(name, raw, row, info, all) {
 
   if (info.parts === 1) {
     if (/\bacid$/.test(name) && info.charge < 0) return "acid name on an ion";
-    if (/(\b(an|cat)?ion|\(\d?[-+]\))$/.test(name) && !info.charge) return "ion name on a neutral molecule";
-    const stem = !info.charge && name.match(/^(\S+?)(ate|ite)$/);
-    if (stem && (all.has(`${stem[1]}${stem[2] === "ate" ? "ic" : "ous"} acid`) || all.has(`${stem[1].replace(/am$/, "amic")} acid`))) return "ion name on the acid";
+    if (/(\b(an|cat)?ion|\(\d[-+]\))$/.test(name) && !info.charge) return "ion name on a neutral molecule";
+    // "tartrate" on a structure whose title is an acid.
+    if (!info.charge && !title && /^\S+(ate|ite)$/.test(name) && [...row.titles].some((t) => /\bacid$/.test(t))) return "ion name on the acid";
   }
   return "";
 }
@@ -114,7 +136,7 @@ export function refuses(name, raw, row, info, all) {
 // PubChem's own style of systematic name, as most textbooks write it.
 const COUNT = { bis: "di", tris: "tri", tetrakis: "tetra", pentakis: "penta", hexakis: "hexa", heptakis: "hepta", octakis: "octa" };
 const GROUP = { oxidanyl: "hydroxy", azanyl: "amino", chloranyl: "chloro", bromanyl: "bromo", fluoranyl: "fluoro", iodanyl: "iodo" };
-const NORMAL = "(?!-(?:but|prop|pent|hex|hept|oct|non|dec|undec|dodec|tridec|tetradec|pentadec|hexadec|heptadec|octadec|nonadec|eicos|icos|docos|amyl|alk|paraffin))";
+const NORMAL = "(?!-(?:but|prop|pent|hex|hept|oct|non|dec|undec|dodec|tridec|tetradec|pentadec|hexadec|heptadec|octadec|nonadec|eicos|icos|docos|amyl|alk|paraffin|valer|capro|capryl))";
 
 // Capitals for a name the package wrote in lower case: R, S, E, Z, D, L, the
 // locant N and ring H. "n-butanol" keeps its n: that one means normal.
@@ -124,11 +146,12 @@ const capitals = (name) =>
     .replace(DL, (all, lead, which) => lead + which.toUpperCase())
     .replace(new RegExp(`(^|[-,(\\[ ])n('*)(?=,|-)${NORMAL}`, "g"), "$1N$2")
     .replace(/(\d[a-z]?)h(?=[-,)\]])/g, "$1H")
-    .replace(/\$l\^\{(\d)\}\$?/g, "λ$1")
+
     .replace(/\((i{1,3}|iv|vi{0,3}|ix|x)\)/g, (all) => all.toUpperCase());
 
 export const systematic = (name) => {
-  if (!name || name.includes(";")) return "";
+  // (dioxidanyl is hydroperoxy and diazanyl is hydrazinyl: not worth guessing.)
+  if (!name || /;|\$l|(di|tri)(oxid|az)anyl/.test(name)) return "";
   const text = name
     .replace(/\b(bis|tris|tetrakis|pentakis|hexakis|heptakis|octakis)\((oxidanyl|azanyl|chloranyl|bromanyl|fluoranyl|iodanyl)\)/g, (all, n, group) => COUNT[n] + GROUP[group])
     .replace(/oxidanylidene/g, "oxo").replace(/azanylidene/g, "imino")
@@ -141,8 +164,8 @@ export const systematic = (name) => {
 const PREFIX = new Set("cis trans sec tert sym unsym syn anti endo exo alpha beta gamma delta epsilon omega meso rac ortho meta para erythro threo ent".split(" "));
 export const heading = (name) => {
   let text = name === name.toLowerCase() ? capitals(name).replace(/ [a-z]$/, (all) => all.toUpperCase()) : name.replace(DL, (all, lead, which) => lead + which.toUpperCase());
-  for (const word of text.matchAll(/(?<![A-Za-z'])[A-Za-z]{2,}/g)) {
-    if (PREFIX.has(word[0])) continue;
+  for (const word of text.matchAll(/(?<![A-Za-z'\d])[A-Za-z]{2,}/g)) {
+    if (PREFIX.has(word[0]) || /^(DL|LD)$/.test(word[0])) continue;
     if (/[a-z]/.test(word[0][0])) text = text.slice(0, word.index) + word[0][0].toUpperCase() + text.slice(word.index + 1);
     break;
   }

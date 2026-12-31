@@ -8,7 +8,7 @@ import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
 import { Molecule } from "openchemlib";
-import { EXTRA, HEADINGS, LEFT_OUT, MISLABELLED, POINTERS } from "../data/corrections.js";
+import { EXTRA, HEADINGS, LEFT_OUT, MISLABELLED, POINTERS, REDRAWN } from "../data/corrections.js";
 import { pack } from "../lib/names.js";
 import { normal } from "../lib/normal.js";
 import { CAS, heading, labels, refuses, systematic } from "./name-rules.js";
@@ -21,7 +21,7 @@ const FOLDER = "chemicals/Identifiers/";
 const FILES = ["Inorganic db", "chemical identifiers pubchem small", "chemical identifiers pubchem large", "chemical identifiers example user db", "Anion db", "Cation db"];
 
 // Some molecules have only a catalogue code for a main name.
-const CODE = /^(?:ac1|nsc|einecs|chembl|schembl|zinc|akos|mfcd|unii|ccris|brn|dtxsid|hsdb|ctk|ksc|sbb|bbl|stk|stl|ag-[a-z]-|agn-pc-|ai3-|ls-|tl ?)[\s-]*\d[\w-]*$|^\d+-\d\d-\d$/i;
+const CODE = /^(?:ac1|nsc|einecs|chembl|schembl|zinc|akos|mfcd|unii|ccris|brn|dtxsid|hsdb|dsstox_[a-z]+_|ctk|ksc|sbb|bbl|stk|stl|ag-[a-z]-|agn-pc-|ai3-|ls-|tl ?)[\s-]*\d[\w-]*$|^\d+-\d\d-\d$/i;
 
 // The same compound in the form textbooks draw. The package's user db writes
 // amides as C(OH)=N and ring amines as C(=NH)-NH: here C(=O)-NH and C(NH2)=N.
@@ -53,6 +53,29 @@ const usualForm = (smiles) => {
       const giver = ring.find((b) => !besideCarbonyl(b.atom)) ?? ring[0];
       if (giver) swap(imine.bond, giver.bond);
     }
+  }
+  return changed ? mol.toIsomericSmiles() : smiles;
+};
+
+// Guanine and its relatives with the ring H on the N beside the C=O, as every
+// textbook draws them: C(=O)-N=C-NH becomes C(=O)-NH-C=N.
+const lactam = (smiles) => {
+  if (!/N/i.test(smiles) || !smiles.includes("=O")) return smiles;
+  const mol = Molecule.fromSmiles(smiles);
+  mol.ensureHelperArrays(Molecule.cHelperRings);
+  const near = (a) => Array.from({ length: mol.getConnAtoms(a) }, (_, i) => ({ atom: mol.getConnAtom(a, i), bond: mol.getConnBond(a, i), order: mol.getConnBondOrder(a, i) }));
+  const ringN = (a) => mol.getAtomicNo(a) === 7 && mol.isRingAtom(a) && !mol.getAtomCharge(a);
+  let changed = false;
+  for (let n = 0; n < mol.getAtoms(); n++) {
+    if (!ringN(n) || mol.getAllHydrogens(n) || mol.getConnAtoms(n) !== 2) continue;
+    const carbonyl = near(n).find((b) => b.order === 1 && mol.getAtomicNo(b.atom) === 6 && mol.isRingAtom(b.atom) && near(b.atom).some((x) => x.order === 2 && mol.getAtomicNo(x.atom) === 8));
+    const imine = near(n).find((b) => b.order === 2 && mol.getAtomicNo(b.atom) === 6 && mol.isRingAtom(b.atom));
+    const giver = imine && near(imine.atom).find((b) => b.atom !== n && b.order === 1 && ringN(b.atom) && mol.getConnAtoms(b.atom) === 2 && mol.getAllHydrogens(b.atom) === 1);
+    if (!carbonyl || !giver) continue;
+    mol.setBondType(imine.bond, Molecule.cBondTypeSingle);
+    mol.setBondType(giver.bond, Molecule.cBondTypeDouble);
+    mol.ensureHelperArrays(Molecule.cHelperRings);
+    changed = true;
   }
   return changed ? mol.toIsomericSmiles() : smiles;
 };
@@ -89,7 +112,9 @@ async function main() {
       if (!smiles || !key) continue;
       let row = byKey.get(key);
       if (!row) {
-        row = { id: Number(cid) > 0 ? cid : "", formula, smiles: file.endsWith("large") ? smiles : usualForm(smiles), key, iupac: systematic(iupac), given: [], names: [], cas: new Set() };
+        const drawn = REDRAWN[cid] ?? lactam(file.endsWith("large") ? smiles : usualForm(smiles));
+        // A systematic name spells out the tautomer, so a redrawn one loses it.
+        row = { id: Number(cid) > 0 ? cid : "", formula, smiles: drawn, key, iupac: drawn === smiles ? systematic(iupac) : "", given: [], names: [], cas: new Set() };
         rows.push(row);
         byKey.set(key, row);
       }
@@ -104,7 +129,7 @@ async function main() {
     const at = rows.findIndex((row) => row.id === String(replaces));
     if (replaces && at < 0) throw new Error(`No molecule with CID ${replaces} for "${name}" to replace`);
     const old = replaces ? rows.splice(at, 1)[0] : { names: [], cas: [] };
-    rows.push({ id: chembl, formula, smiles, key: chembl, iupac: "", given: [name], names: [name, ...names.filter((n) => !CAS.test(n)), ...old.names], cas: new Set([...names.filter((n) => CAS.test(n)), ...old.cas]), extra: true });
+    rows.push({ id: chembl, formula, smiles, key: chembl, iupac: "", given: [name], names: [name, ...names.filter((n) => !CAS.test(n)), ...old.names], cas: new Set([...names.filter((n) => CAS.test(n)), ...old.cas]), extra: true, own: new Set([name, ...names].map(normal)) });
   }
 
   // Drawing every molecule takes minutes, so what was found is kept until the
@@ -145,7 +170,8 @@ async function main() {
     row.plain = !/[@/\\]|\[\d/.test(row.smiles);
     row.ok = new Map();
     for (const [name, raw] of row.all) {
-      const why = row.extra ? "" : refuses(name, raw, row, info, row.all);
+      // Our own names are checked by hand; the ones a replaced row hands over are not.
+      const why = row.own?.has(name) ? "" : refuses(name, raw, row, info, row.all);
       if (why) refused.set(why, [...(refused.get(why) ?? []), `${raw} | ${row.given[0] ?? ""} | ${row.id}`]);
       else row.ok.set(name, raw);
     }
@@ -154,6 +180,8 @@ async function main() {
     // "sodium;periodate" is how PubChem names what has no name: a last resort.
     const fits = (name) => row.ok.has(normal(name)) && !name.includes(";");
     const title = HEADINGS[row.id] ?? row.given.find(fits) ?? row.ok.get(bare);
+    // The systematic name must pass the same rules to be shown.
+    if (row.iupac && !row.ok.has(normal(row.iupac))) row.iupac = "";
     row.title = title ?? (row.iupac || [...row.ok.values()].find((name) => fits(name) && !CAS.test(name) && !CODE.test(name)) || row.given.find((name) => row.ok.has(normal(name))));
     if (!row.title) drop(row, "no name left that fits it");
   }

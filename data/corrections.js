@@ -6,12 +6,13 @@ export const POINTERS = {
   // The package points these at a form without R/S, or at something else.
   glucose: 5793, "d-glucose": 5793, dextrose: 5793, "d-ribose": 5311110,
   sulfur: 66348, sulphur: 66348, "white phosphorus": 123286, phenanthroline: 1318,
+  "5-hydroxytryptophan": 439280, "5-htp": 439280, coniine: 441072, homoserine: 12647, norleucine: 21236, penicillamine: 5852, dmpu: 81646,
   ephedrine: 9294, ornithine: 6262, thyroxine: 5819, anethole: 637563, "d-limonene": 440917, "l-limonene": 439250,
   // A plain amino acid name means the L form, as in textbooks and proteins.
   alanine: 5950, arginine: 6322, asparagine: 6267, "aspartic acid": 5960, "glutamic acid": 33032,
   isoleucine: 6306, leucine: 6106, methionine: 6137, phenylalanine: 6140, proline: 145742, threonine: 6288,
   // Short and everyday names it leaves out, or gives to several molecules.
-  thf: 8028, dcm: 6344, hydrogen: 783, gypsum: 24928, "epsom salt": 24843, "epsom salts": 24843,
+  thf: 8028, dcm: 6344, "2,4-d": 1486, hydrogen: 783, gypsum: 24928, "epsom salt": 24843, "epsom salts": 24843,
   "copper oxide": 14829, "manganese sulfate": 24580, "manganese(ii) sulfate": 24580, "ammonium phosphate": 159282,
   msg: 23676143, "monosodium glutamate": 23676143,
 };
@@ -20,12 +21,27 @@ export const POINTERS = {
 // names the package gives to one of several meanings.
 export const LEFT_OUT = [
   "dna", "rna", "percocet", "vicodin", "alkane", "aldehyde", "amide", "fat", "oxalate", "medicine", "sugar", "pyrethrin",
-  "xylene", "xylol", "toluidine", "cresol", "dichlorobenzene", "gulose", "singlet oxygen", "silver oxide", "magnetite", "edc", "2,4-dnp",
+  "xylene", "xylol", "toluidine", "cresol", "dichlorobenzene", "chlorophenol", "dinitrobenzene", "trichlorobenzene", "dimethylcyclohexane",
+  "picoline", "methylpyridine", "lutidine", "naphthol", "methylnaphthalene", "hydroxybenzoic acid", "toluic acid", "benzenediol", "dihydroxybenzene",
+  "chloroaniline", "dichlorophenol", "dichloroethane", "dichloroethylene", "pentanone", "hexanone", "chlorotoluene", "bromotoluene",
+  "glycogen", "vitamin b", "speed", "amyl nitrite", "hydroperoxide", "phosphocholine", "phosphorylcholine", "lauryl betaine",
+  // Structures the package has in a form no textbook draws, or wrong.
+  "glucosamine", "d-glucosamine", "chitosamine", "galactosamine", "hypophosphorous acid", "phosphinic acid", "arsenous acid", "dimethylglyoxime",
+  "3-bromo-2-methyl-propene", "humulene oxide", "2-chloro-4-fluorobenzenamine", "praseodymium phosphate", "meta nitro benzoyl chloride", "gulose", "singlet oxygen", "silver oxide", "magnetite", "edc", "2,4-dnp",
 ];
 
 // Structures the package files under the wrong name. 5283710 is the 3-epimer
-// of vitamin D3, titled cholecalciferol.
-export const MISLABELLED = [5283710];
+// of vitamin D3, titled cholecalciferol; 5871 is "cocaine hydrochloride" with
+// one bridgehead inverted; 5312852 is "ricinoleic acid" as (E,12S).
+export const MISLABELLED = [5283710, 5871, 5312852];
+
+// PubChem CIDs the package has as an unusual tautomer, with the usual form
+// (from ChEMBL: CHEMBL42, CHEMBL451, CHEMBL715).
+export const REDRAWN = {
+  2818: "CN1CCN(C2=Nc3cc(Cl)ccc3Nc3ccccc32)CC1", // clozapine
+  2712: "CNC1=Nc2ccc(Cl)cc2C(c2ccccc2)=[N+]([O-])C1", // chlordiazepoxide
+  4585: "Cc1cc2c(s1)Nc1ccccc1N=C2N1CCN(C)CC1", // olanzapine
+};
 
 // Headings for structures whose only titles in the package are unreadable.
 export const HEADINGS = { 24580: "Manganese(II) sulfate" };

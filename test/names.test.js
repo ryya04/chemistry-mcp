@@ -47,6 +47,11 @@ test("a doubtful name is left out, not guessed", () => {
   is("(r)-(-)-2-amino-2-phenylethanol", "C8H11NO", (mol) => mol.stereo.join().endsWith("R"));
   is("acetate", "C2H3O2", (mol) => mol.charge === -1); // the ion, not acetic acid
   is("sulfate", "SO4", (mol) => mol.charge === -2);
+  is("aluminium", "Al");
+  is("acetaldehyde-d4", "C2D4O");
+  is("trans-decalin", "C10H18");
+  is("guanine", "C5H5N5O", (mol, found) => /NC1=O/.test(found.smiles)); // the ring H beside the C=O
+  is("clozapine", "C18H19ClN4", (mol, found) => found.smiles.includes("Nc3ccccc32"));
   is("trans-2-butene", "C4H8", (mol) => mol.stereo.join().endsWith("E"));
   is("3-hexene", "C6H12", (mol, found) => !/cis|trans/i.test(found.name));
   is("l-lactic acid", "C3H6O3", (mol) => mol.stereo.length === 1);
@@ -55,6 +60,8 @@ test("a doubtful name is left out, not guessed", () => {
     "polyethylene", "polystyrene", "PEG", "silicone", "bakelite", "polymer", // polymers
     "PCC", "la", "sn", "EDC", // short names with another meaning
     "carboplatin", "Fe3O4", "silver phosphate", "sodium cyanoborohydride", "tributyltin hydride", "lithium nitride", // structures the package has wrong
+    "morphine sulfate", "oxycodone hcl", "lithium bicarbonate", "cocaine hydrochloride", "ricinoleic acid", // a salt or isomer the package has wrong
+    "dichloroethylene", "chlorophenol", "glucosamine", "tartrate", "azide", "dibal", "d-2-amino-3-indolepropionic acid",
     "magnesium chloride hexahydrate", "trans-3-hexene", "glutamate", "carbon", "percocet", "DNA", "gulose", "3-epivitamin D3",
   ]) assert.equal(lookup(name), undefined, name);
 });
