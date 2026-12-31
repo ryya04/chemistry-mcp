@@ -61,6 +61,12 @@ test("functional groups", () => {
   ]) assert.deepEqual(names(smiles), expected.sort(), smiles);
 });
 
+test("hydrogen gas is two atoms, and only when it stands alone", () => {
+  assert.equal(analyse("[HH]").formula, "H2");
+  assert.equal(analyse("[HH].[Pd]").atoms.length, 3);
+  assert.equal(analyse("C[HH]").formula, analyse("C").formula);
+});
+
 test("broken input is refused with a reason", () => {
   for (const [smiles, why] of [
     ["C1CC1(", /unclosed/], ["CC)", /unmatched/], ["C1CC", /never closed/], ["hello", /unexpected/], ["", /empty/], ["CC>>CO", /one molecule/],

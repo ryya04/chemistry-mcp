@@ -3,22 +3,38 @@
 
 // A name, and the PubChem CID (in the package) it should mean.
 export const POINTERS = {
-  // The package points these at the form without R/S.
-  glucose: 5793, "d-glucose": 5793, dextrose: 5793, "d-ribose": 5311110, "vitamin d3": 5283710, cholecalciferol: 5283710,
+  // The package points these at a form without R/S, or at something else.
+  glucose: 5793, "d-glucose": 5793, dextrose: 5793, "d-ribose": 5311110,
+  sulfur: 66348, sulphur: 66348, "white phosphorus": 123286, phenanthroline: 1318,
+  ephedrine: 9294, ornithine: 6262, thyroxine: 5819, anethole: 637563, "d-limonene": 440917, "l-limonene": 439250,
   // A plain amino acid name means the L form, as in textbooks and proteins.
   alanine: 5950, arginine: 6322, asparagine: 6267, "aspartic acid": 5960, "glutamic acid": 33032,
   isoleucine: 6306, leucine: 6106, methionine: 6137, phenylalanine: 6140, proline: 145742, threonine: 6288,
-  // Short names it leaves out, or gives to several molecules.
-  thf: 8028, hydrogen: 783,
+  // Short and everyday names it leaves out, or gives to several molecules.
+  thf: 8028, dcm: 6344, hydrogen: 783, gypsum: 24928, "epsom salt": 24843, "epsom salts": 24843,
+  "copper oxide": 14829, "manganese sulfate": 24580, "manganese(ii) sulfate": 24580, "ammonium phosphate": 159282,
+  msg: 23676143, "monosodium glutamate": 23676143,
 };
 
-// Names that would draw the wrong thing: they are not one small molecule.
-export const NOT_ONE_MOLECULE = ["dna", "rna"];
+// Names that would draw the wrong thing: mixtures, classes of compound, and
+// names the package gives to one of several meanings.
+export const LEFT_OUT = [
+  "dna", "rna", "percocet", "vicodin", "alkane", "aldehyde", "amide", "fat", "oxalate", "medicine", "sugar", "pyrethrin",
+  "xylene", "xylol", "toluidine", "cresol", "dichlorobenzene", "gulose", "singlet oxygen", "silver oxide", "magnetite", "edc", "2,4-dnp",
+];
+
+// Structures the package files under the wrong name. 5283710 is the 3-epimer
+// of vitamin D3, titled cholecalciferol.
+export const MISLABELLED = [5283710];
+
+// Headings for structures whose only titles in the package are unreadable.
+export const HEADINGS = { 24580: "Manganese(II) sulfate" };
 
 // Molecules the package lacks, or has only without R/S. Copied from ChEMBL
 // (CC BY-SA 3.0, https://www.ebi.ac.uk/chembl/). `replaces` is the PubChem CID
 // of the package's incomplete version, whose names move to this one.
 export const EXTRA = [
+  { chembl: "CHEMBL1042", name: "Cholecalciferol", formula: "C27H44O", smiles: "C=C1CC[C@H](O)C/C1=C/C=C1\\CCC[C@]2(C)[C@@H]([C@H](C)CCCC(C)C)CC[C@@H]12", names: ["vitamin d3", "colecalciferol"], replaces: 2735 },
   { chembl: "CHEMBL3", name: "Nicotine", formula: "C10H14N2", smiles: "CN1CCC[C@H]1c1cccnc1", names: ["(S)-nicotine", "(-)-nicotine", "54-11-5"] },
   { chembl: "CHEMBL485", name: "Codeine", formula: "C18H21NO3", smiles: "COc1ccc2c3c1O[C@H]1[C@@H](O)C=C[C@H]4[C@@H](C2)N(C)CC[C@@]341", names: ["76-57-3"] },
   { chembl: "CHEMBL370805", name: "Cocaine", formula: "C17H21NO4", smiles: "COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C", names: ["(-)-cocaine", "50-36-2"] },

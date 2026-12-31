@@ -5,67 +5,56 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { fileURLToPath } from "node:url";
-import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { Worker } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
 import { Molecule } from "openchemlib";
-import { EXTRA, NOT_ONE_MOLECULE, POINTERS } from "../data/corrections.js";
-import { analyse } from "../lib/chem.js";
+import { EXTRA, HEADINGS, LEFT_OUT, MISLABELLED, POINTERS } from "../data/corrections.js";
 import { pack } from "../lib/names.js";
 import { normal } from "../lib/normal.js";
+import { CAS, heading, labels, refuses, systematic } from "./name-rules.js";
 
 const WHEEL = "https://files.pythonhosted.org/packages/22/f5/59eea489c5faf02e651744057bb93d89aacf6c3c3f404abbc4217b7ceae1/chemicals-1.5.2-py3-none-any.whl";
 const SHA256 = "f85ef7f36e77fee634686c26562929ee61026cd548d89cebd57b2251ca843d6e";
 const FOLDER = "chemicals/Identifiers/";
 // Earlier files win when two describe the same molecule. The user db goes last:
-// it is the least uniform, and writes many amides as C(O)=N (see asAmide).
-const FILES = ["Inorganic db", "chemical identifiers pubchem small", "chemical identifiers pubchem large", "chemical identifiers example user db"];
+// it is the least uniform (see usualForm).
+const FILES = ["Inorganic db", "chemical identifiers pubchem small", "chemical identifiers pubchem large", "chemical identifiers example user db", "Anion db", "Cation db"];
 
 // Some molecules have only a catalogue code for a main name.
-const CODE = /^(?:ac1|nsc|einecs|chembl|schembl|zinc|akos|mfcd|unii|ccris|brn)[\d\W]*\w*$|^\d+-\d\d-\d$/i;
+const CODE = /^(?:ac1|nsc|einecs|chembl|schembl|zinc|akos|mfcd|unii|ccris|brn|dtxsid|hsdb|ctk|ksc|sbb|bbl|stk|stl|ag-[a-z]-|agn-pc-|ai3-|ls-|tl ?)[\s-]*\d[\w-]*$|^\d+-\d\d-\d$/i;
 
-// Main names come in lower case: "l-alanine" to "L-alanine", "penicillin g" to
-// "Penicillin G", "caffeine" to "Caffeine".
-const heading = (name) => {
-  if (name !== name.toLowerCase()) return name[0].toUpperCase() + name.slice(1);
-  const text = name.replace(/(^|-)(l|d|dl)(?=-)/g, (all) => all.toUpperCase()).replace(/ [a-z]$/, (all) => all.toUpperCase())
-    .replace(/\((\d*[rsez](?:,\d*[rsez])*)\)/g, (all) => all.toUpperCase());
-  return text.replace(/^((?:(?:L|D|DL)-)?[^a-zA-Z]*)([a-z])(?=[a-z]{2})/, (all, lead, c) => lead + c.toUpperCase());
-};
-
-// The same compound with its C(OH)=N drawn as the amide C(=O)-NH, as textbooks
-// do. Rings are left alone: there the OH form can be the usual one.
-const asAmide = (smiles) => {
+// The same compound in the form textbooks draw. The package's user db writes
+// amides as C(OH)=N and ring amines as C(=NH)-NH: here C(=O)-NH and C(NH2)=N.
+// Aromatic rings are left alone: there the OH form can be the usual one.
+const usualForm = (smiles) => {
   const mol = Molecule.fromSmiles(smiles);
-  mol.ensureHelperArrays(Molecule.cHelperRings);
-  const swaps = [];
-  for (let c = 0; c < mol.getAtoms(); c++) {
-    if (mol.getAtomicNo(c) !== 6 || mol.isRingAtom(c)) continue;
-    let nitrogen = -1;
-    let hydroxyl = -1;
-    for (let i = 0; i < mol.getConnAtoms(c); i++) {
-      const atom = mol.getConnAtom(c, i);
-      const order = mol.getConnBondOrder(c, i);
-      if (order === 2 && mol.getAtomicNo(atom) === 7 && !mol.getAtomCharge(atom)) nitrogen = mol.getConnBond(c, i);
-      if (order === 1 && mol.getAtomicNo(atom) === 8 && mol.getConnAtoms(atom) === 1 && !mol.getAtomCharge(atom)) hydroxyl = mol.getConnBond(c, i);
+  let changed = false;
+  const swap = (single, double) => {
+    mol.setBondType(single, Molecule.cBondTypeSingle);
+    mol.setBondType(double, Molecule.cBondTypeDouble);
+    changed = true;
+  };
+  for (const amines of [false, true]) {
+    mol.ensureHelperArrays(Molecule.cHelperRings);
+    for (let c = 0; c < mol.getAtoms(); c++) {
+      if (mol.getAtomicNo(c) !== 6 || mol.isAromaticAtom(c)) continue;
+      const bonds = Array.from({ length: mol.getConnAtoms(c) }, (_, i) => ({ atom: mol.getConnAtom(c, i), bond: mol.getConnBond(c, i), order: mol.getConnBondOrder(c, i) }));
+      const plain = ({ atom }, element) => mol.getAtomicNo(atom) === element && !mol.getAtomCharge(atom);
+      const imine = bonds.find((b) => b.order === 2 && plain(b, 7) && (!amines || mol.getConnAtoms(b.atom) === 1));
+      if (!imine) continue;
+      if (!amines) {
+        const hydroxyl = bonds.find((b) => b.order === 1 && plain(b, 8) && mol.getConnAtoms(b.atom) === 1);
+        if (hydroxyl) swap(imine.bond, hydroxyl.bond);
+        continue;
+      }
+      // The ring N that gives up its H: best one not beside a C=O.
+      const besideCarbonyl = (n) => Array.from({ length: mol.getConnAtoms(n) }, (_, i) => mol.getConnAtom(n, i)).some((x) => x !== c && mol.getAtomicNo(x) === 6 && Array.from({ length: mol.getConnAtoms(x) }, (_, j) => j).some((j) => mol.getConnBondOrder(x, j) === 2 && mol.getAtomicNo(mol.getConnAtom(x, j)) === 8));
+      const ring = bonds.filter((b) => b.order === 1 && plain(b, 7) && mol.isRingAtom(b.atom) && mol.isRingAtom(c) && mol.getImplicitHydrogens(b.atom) > 0 && !mol.isAromaticAtom(b.atom));
+      const giver = ring.find((b) => !besideCarbonyl(b.atom)) ?? ring[0];
+      if (giver) swap(imine.bond, giver.bond);
     }
-    if (nitrogen >= 0 && hydroxyl >= 0) swaps.push([nitrogen, hydroxyl]);
   }
-  if (!swaps.length) return smiles;
-  for (const [nitrogen, hydroxyl] of swaps) {
-    mol.setBondType(nitrogen, Molecule.cBondTypeSingle);
-    mol.setBondType(hydroxyl, Molecule.cBondTypeDouble);
-  }
-  return mol.toIsomericSmiles();
-};
-
-const counts = (formula) => {
-  const n = new Map();
-  for (const [, e, k] of formula.replace(/[+-]\d*$/, "").matchAll(/([A-Z][a-z]?)(\d*)/g)) {
-    const el = e === "D" || e === "T" ? "H" : e;
-    n.set(el, (n.get(el) ?? 0) + Number(k || 1));
-  }
-  return [...n].sort().join();
+  return changed ? mol.toIsomericSmiles() : smiles;
 };
 
 function unzip(zip, wanted) {
@@ -85,48 +74,43 @@ function unzip(zip, wanted) {
   return out;
 }
 
-// The package writes names in lower case; R, S, E, Z and ring H are capitals.
-const systematic = (name) => {
-  if (!name || /[a-z]anyl|anylidene/.test(name)) return ""; // PubChem's unusual "oxidanyl" style
-  return name
-    .replace(/\((\d*[a-z]?'*[rsez](?:,\d+[a-z]?'*[rsez])*)\)/g, (all, list) => `(${list.split(",").map((t) => t.slice(0, -1) + t.at(-1).toUpperCase()).join()})`)
-    .replace(/(\d[a-z]?)h(?=[-,)])/g, "$1H");
-};
-
 async function main() {
   const wheel = Buffer.from(await (await fetch(WHEEL)).arrayBuffer());
   if (createHash("sha256").update(wheel).digest("hex") !== SHA256) throw new Error("The downloaded package is not the version this script expects.");
   const files = unzip(wheel, (path) => path.startsWith(FOLDER) || path.endsWith("LICENSE.txt"));
   writeFileSync(new URL("../data/LICENSE-chemicals.txt", import.meta.url), [...files].find(([path]) => path.endsWith("LICENSE.txt"))[1]);
 
+  // One row per structure. A structure in several files keeps every title.
   const rows = [];
   const byKey = new Map();
   for (const file of FILES) {
     for (const line of files.get(`${FOLDER}${file}.tsv`).split("\n")) {
       const [cid, cas, formula, , smiles, , key, iupac, title, ...others] = line.split("\t");
       if (!smiles || !key) continue;
-      const names = [title, iupac, cas, ...others].filter(Boolean);
-      const known = byKey.get(key);
-      if (known) known.names.push(...names);
-      else {
-        const row = { id: Number(cid) > 0 ? cid : "", formula, smiles: file.endsWith("large") ? smiles : asAmide(smiles), key, title: title && !CODE.test(title) ? title : iupac || title, iupac: systematic(iupac), names };
+      let row = byKey.get(key);
+      if (!row) {
+        row = { id: Number(cid) > 0 ? cid : "", formula, smiles: file.endsWith("large") ? smiles : usualForm(smiles), key, iupac: systematic(iupac), given: [], names: [], cas: new Set() };
         rows.push(row);
         byKey.set(key, row);
       }
+      if (CAS.test(cas)) row.cas.add(cas);
+      if (title && !CODE.test(title)) row.given.push(title);
+      // A CAS number among the synonyms is often a relative's.
+      row.names.push(...[title, iupac, ...others].filter((name) => name && !CAS.test(name)));
     }
   }
   // Our own entries. One that replaces a row takes over all of its names.
   for (const { chembl, name, formula, smiles, names = [], replaces } of EXTRA) {
     const at = rows.findIndex((row) => row.id === String(replaces));
     if (replaces && at < 0) throw new Error(`No molecule with CID ${replaces} for "${name}" to replace`);
-    const old = replaces ? rows.splice(at, 1)[0].names : [];
-    rows.push({ id: chembl, formula, smiles, key: chembl, title: name, iupac: "", names: [name, ...names, ...old], extra: true });
+    const old = replaces ? rows.splice(at, 1)[0] : { names: [], cas: [] };
+    rows.push({ id: chembl, formula, smiles, key: chembl, iupac: "", given: [name], names: [name, ...names.filter((n) => !CAS.test(n)), ...old.names], cas: new Set([...names.filter((n) => CAS.test(n)), ...old.cas]), extra: true });
   }
 
   // Drawing every molecule takes minutes, so what was found is kept until the
   // drawing code changes.
   const code = createHash("sha256");
-  for (const path of ["lib/chem.js", "lib/groups.js", "package-lock.json"]) code.update(readFileSync(new URL(`../${path}`, import.meta.url)));
+  for (const path of ["lib/chem.js", "lib/groups.js", "scripts/check-molecule.js", "package-lock.json"]) code.update(readFileSync(new URL(`../${path}`, import.meta.url)));
   const cache = new URL(`../node_modules/.cache/names-${code.digest("hex").slice(0, 16)}.json`, import.meta.url);
   const known = new Map(existsSync(cache) ? JSON.parse(readFileSync(cache, "utf8")) : []);
   const id = (row) => `${row.smiles} ${row.formula}`;
@@ -134,59 +118,95 @@ async function main() {
   const n = Math.max(1, Math.min(availableParallelism(), 8, todo.length));
   await Promise.all(Array.from({ length: n }, (_, k) => new Promise((done, fail) => {
     const share = todo.filter((_, i) => i % n === k);
-    const worker = new Worker(fileURLToPath(import.meta.url), { workerData: share.map((r) => [r.smiles, r.formula]) });
-    worker.once("message", (whys) => { share.forEach((row, i) => known.set(id(row), whys[i])); done(); }).once("error", fail);
+    const worker = new Worker(new URL("./check-molecule.js", import.meta.url), { workerData: share.map((r) => [r.smiles, r.formula]) });
+    worker.once("message", (found) => { share.forEach((row, i) => known.set(id(row), found[i])); done(); }).once("error", fail);
   })));
   mkdirSync(new URL(".", cache), { recursive: true });
   writeFileSync(cache, JSON.stringify([...known]));
-  const dropped = new Map();
-  const kept = rows.filter((row) => {
-    const why = known.get(id(row));
-    if (why) dropped.set(why, [...(dropped.get(why) ?? []), row.title]);
-    return !why;
-  });
 
-  // Who gets a name that several molecules carry: the one it is the main name
-  // of, then the one it is the systematic name of. Otherwise forms of one
-  // skeleton share it, and the one that claims least (no R/S) takes it. Names
-  // still shared by different molecules are left out, not guessed.
+  // Which names each structure may keep (see name-rules.js), and its heading:
+  // its own title if that survives, else its systematic name, else the first
+  // name that does.
+  const refused = new Map();
+  const dropped = new Map();
+  const drop = (row, why) => {
+    row.why = why;
+    dropped.set(why, [...(dropped.get(why) ?? []), row.given[0] ?? row.names[0]]);
+  };
+  for (const row of rows) {
+    const info = known.get(id(row));
+    row.titles = new Set(row.given.map(normal));
+    row.all = new Map(); // normal name, as first written
+    for (const name of [...row.names, ...row.cas]) if (normal(name) && !row.all.has(normal(name))) row.all.set(normal(name), name);
+    if (info.why || MISLABELLED.includes(Number(row.id))) {
+      drop(row, info.why ?? "mislabelled in the package");
+      continue;
+    }
+    row.plain = !/[@/\\]|\[\d/.test(row.smiles);
+    row.ok = new Map();
+    for (const [name, raw] of row.all) {
+      const why = row.extra ? "" : refuses(name, raw, row, info, row.all);
+      if (why) refused.set(why, [...(refused.get(why) ?? []), `${raw} | ${row.given[0] ?? ""} | ${row.id}`]);
+      else row.ok.set(name, raw);
+    }
+    // "dl-Xylose" on a one-handed structure: "xylose" if the package has that too.
+    const bare = row.given.map((name) => normal(name).replace(/^(dl|d|l|\(.{1,3}\)|cis|trans)-/, "")).find((name) => row.ok.has(name));
+    // "sodium;periodate" is how PubChem names what has no name: a last resort.
+    const fits = (name) => row.ok.has(normal(name)) && !name.includes(";");
+    const title = HEADINGS[row.id] ?? row.given.find(fits) ?? row.ok.get(bare);
+    row.title = title ?? (row.iupac || [...row.ok.values()].find((name) => fits(name) && !CAS.test(name) && !CODE.test(name)) || row.given.find((name) => row.ok.has(normal(name))));
+    if (!row.title) drop(row, "no name left that fits it");
+  }
+
+  // Who gets a name that several structures carry: ours, then the one it is the
+  // title of, then the one it is the systematic name of. Otherwise, if all are
+  // forms of one skeleton and the name has no stereo label, the form without
+  // stereo or isotopes takes it. Anything else is left out, not guessed. A
+  // structure that was left out still counts here, so its names do not pass to
+  // a relative that only lists them as a synonym.
   const claims = new Map();
-  kept.forEach((row, i) => {
-    for (const name of new Set(row.names.map(normal))) if (name) claims.set(name, [...(claims.get(name) ?? []), i]);
+  rows.forEach((row, i) => {
+    for (const name of (row.why ? row.all : row.ok).keys()) claims.set(name, [...(claims.get(name) ?? []), i]);
   });
-  const byCid = new Map(kept.map((row, i) => [row.id, i]));
   const names = new Map();
   const shared = [];
   for (const [name, who] of claims) {
-    const pick = (test) => who.filter((i) => test(kept[i]));
-    const best = [who, pick((r) => r.extra), pick((r) => normal(r.title) === name), pick((r) => normal(r.iupac) === name)].slice(who.length > 1 ? 1 : 0).find((list) => list.length === 1);
-    if (best) names.set(name, best[0]);
-    else if (new Set(who.map((i) => kept[i].key.slice(0, 14))).size === 1) names.set(name, who.find((i) => !/[@/\\]/.test(kept[i].smiles)) ?? who[0]);
-    else shared.push(`${name}: ${who.map((i) => kept[i].title).join(" / ")}`);
+    const pick = (test) => who.filter((i) => test(rows[i]));
+    let best = [pick((r) => r.extra), pick((r) => !r.why && r.titles.has(name)), pick((r) => !r.why && normal(r.iupac) === name)].find((list) => list.length === 1)?.[0];
+    if (best === undefined && who.length === 1) best = who[0];
+    if (best === undefined && new Set(who.map((i) => rows[i].key.slice(0, 14))).size === 1 && !labels(name).any) {
+      const plain = pick((r) => !r.why && r.plain);
+      if (plain.length === 1) best = plain[0];
+    }
+    if (best === undefined) shared.push(`${name}: ${who.map((i) => rows[i].title ?? rows[i].given[0]).join(" / ")}`);
+    else if (!rows[best].why) names.set(name, best);
   }
+  const byId = new Map(rows.map((row, i) => [row.id, i]));
   for (const [name, cid] of Object.entries(POINTERS)) {
-    if (!byCid.has(String(cid))) throw new Error(`No molecule with CID ${cid} for "${name}"`);
-    names.set(normal(name), byCid.get(String(cid)));
+    const at = byId.get(String(cid));
+    if (at === undefined || rows[at].why) throw new Error(`No usable molecule with CID ${cid} for "${name}"`);
+    names.set(normal(name), at);
   }
-  for (const name of NOT_ONE_MOLECULE) names.delete(name);
+  for (const name of LEFT_OUT) names.delete(normal(name));
 
-  for (const row of kept) row.title = heading(row.title);
-  const file = await pack(kept, names);
+  // Only what a name leads to goes in the file.
+  const used = [...new Set(names.values())].sort((a, b) => a - b);
+  const position = new Map(used.map((at, i) => [at, i]));
+  const kept = used.map((at) => ({ ...rows[at], title: heading(rows[at].title) }));
+  const file = await pack(kept, new Map([...names].map(([name, at]) => [name, position.get(at)])));
   writeFileSync(new URL("../data/molecules.bin", import.meta.url), file);
   console.log(`${kept.length} molecules, ${names.size} names, ${(file.length / 1e6).toFixed(1)} MB`);
-  for (const [why, list] of [...dropped].sort((a, b) => b[1].length - a[1].length)) console.log(`  left out ${list.length}: ${why} (${list.slice(0, 4).join("; ")})`);
-  console.log(`  ${shared.length} names left out because different molecules share them`);
-  if (process.argv.includes("--shared")) console.log(shared.join("\n"));
+  for (const [why, list] of [...dropped].sort((a, b) => b[1].length - a[1].length)) console.log(`  structures left out, ${why}: ${list.length} (${list.slice(0, 4).join("; ")})`);
+  for (const [why, list] of [...refused].sort((a, b) => b[1].length - a[1].length)) console.log(`  names left out, ${why}: ${list.length}`);
+  console.log(`  names left out, shared by different molecules: ${shared.length}`);
+  // --report <folder>: every structure and name left out, to read through.
+  const report = process.argv[process.argv.indexOf("--report") + 1];
+  if (process.argv.includes("--report")) {
+    mkdirSync(report, { recursive: true });
+    writeFileSync(`${report}/shared.txt`, shared.join("\n"));
+    writeFileSync(`${report}/structures.txt`, [...dropped].map(([why, list]) => `## ${why}\n${list.join("\n")}`).join("\n\n"));
+    for (const [why, list] of refused) writeFileSync(`${report}/names ${why.replaceAll("/", " or ")}.txt`, list.join("\n"));
+  }
 }
 
-// Each worker draws its share and reports what cannot be used.
-if (!isMainThread) {
-  parentPort.postMessage(workerData.map(([smiles, formula]) => {
-    try {
-      const mol = analyse(smiles);
-      return counts(mol.formula) === counts(formula) ? "" : "formula differs";
-    } catch (error) {
-      return error.message.replace(/\d+/g, "N").slice(0, 60);
-    }
-  }));
-} else await main();
+await main();

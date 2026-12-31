@@ -57,6 +57,7 @@ test("runs over stdio", async (t) => {
   const result = await client.callTool({ name: "show_molecule", arguments: { smiles: "CCO", title: "Ethanol" } });
   const value = JSON.parse(result.content[0].text);
   assert.equal(value.formula, "C2H6O");
+  assert.equal(value.smiles, "CCO");
   assert.match(value.source, /not looked up/);
   assert.equal(result._meta["chemistry-mcp/molecule"].lookedUp, false);
 });
