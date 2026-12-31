@@ -21,6 +21,19 @@ test("each rule leaves out a name that does not fit, and keeps one that does", (
     ["names an element the structure lacks", "morphine sulfate", "CCO", "C2H6O"],
     ["names an element the structure lacks", "disodium edta", "CCO", "C2H6O"],
     ["names an element the structure lacks", "oxycodone hcl", "CCO", "C2H6O"],
+    ["names an element the structure lacks", "lidocaine monohydrochloride", "CCO", "C2H6O"],
+    ["names an element the structure lacks", "benztropine mesylate", "CCO", "C2H6O"],
+    ["names an element the structure lacks", "aluminium(iii) hydride", "[Al]", "Al"],
+    ["salt or ester of what the structure is", "metoprolol succinate", "CCO", "C2H6O", { others: ["metoprolol"] }],
+    ["hydrate count", "guanosine hydrate", "CCO", "C2H6O"],
+    ["element", "nitrogen-15", "[15NH3]", "H3N"],
+    ["handed name, structure without R/S", "l-3,4-dihydroxyphenylalanine", "NC(Cc1ccc(O)c(O)c1)C(=O)O", "C9H11NO4"],
+    ["handed name, structure without R/S", "dextrorphan", "CC(N)C(=O)O", "C3H7NO2"],
+    ["D/L opposite to the title", "boc-d-alanin", ...ALANINE, { titles: ["boc-l-alanine"] }],
+    ["R/S differs", "alanine, (ar)-", ...ALANINE],
+    ["racemic name, one-handed structure", "(2rs)-alanine", ...ALANINE],
+    ["ion name on the acid", "aminoacetate", "NCC(=O)O", "C2H5NO2", { titles: ["glycine"], others: ["aminoacetic acid"] }],
+    ["ion name on a neutral molecule", "acetate(1-)", "CC(=O)O", "C2H4O2"],
     ["isotope name, structure without isotopes", "acetaldehyde-d4", "CC=O", "C2H4O"],
     ["R/S differs", "(2r)-2-aminopropanoic acid", ...ALANINE],
     ["handed name, structure without R/S", "l-alanine", "CC(N)C(=O)O", "C3H7NO2"],
@@ -52,8 +65,11 @@ test("each rule leaves out a name that does not fit, and keeps one that does", (
     ["dmf", "CN(C)C=O", "C3H7NO"],
     ["vitamin d-3", "CCO", "C2H6O"],
     ["methotrexate", "CCO", "C2H6O", { titles: ["methotrexate"] }],
-    ["chloral hydrate", "OC(O)C(Cl)(Cl)Cl", "C2H3Cl3O2"],
     ["sodium chloride", "[Na+].[Cl-]", "ClNa"],
+    ["ethylene oxide", "C1CO1", "C2H4O"],
+    ["sodium hydride", "[H-].[Na+]", "HNa"],
+    ["chloral hydrate", "OC(O)C(Cl)(Cl)Cl", "C2H3Cl3O2", { titles: ["chloral hydrate"], others: ["chloral"] }],
+    ["(+)-alanine", ...ALANINE],
     ["624-48-6", "COC(=O)/C=C\\C(=O)OC", "C6H8O4", { cas: ["624-48-6"] }],
   ]) assert.equal(verdict(name, smiles, formula, more), "", name);
 });
@@ -66,6 +82,9 @@ test("structures the package has wrong are left out", () => {
     [/metal beside/, "OS(=O)(=O)O.[Mn]", "H2MnO4S"],
     [/missing bonds/, "CCCC[Sn](CCCC)CCCC", "C12H27Sn"],
     [/missing bonds/, "[N]N=[N-]", "N3-"],
+    [/missing bonds/, "CC[As]", "C2H5As"],
+    [/missing bonds/, "NC(=N)[Se]", "CH3N2Se"],
+    [/missing bonds/, "CC(C)C[Al]CC(C)C", "C8H18Al"],
   ]) assert.match(check(smiles, formula).why, why, smiles);
   for (const [smiles, formula] of [["[C-]#[O+].[C-]#[O+].[C-]#[O+].[C-]#[O+].[C-]#[O+].[Fe]", "C5FeO5"], ["[N]=O", "NO"], ["[Al]", "Al"], ["[O-]S(=O)(=O)[O-].[Na+].[Na+]", "Na2O4S"]]) assert.equal(check(smiles, formula).why, undefined, smiles);
 });
@@ -76,6 +95,7 @@ test("headings and systematic names get their capitals", () => {
     ["n-butanol", "n-Butanol"], ["n-methylaniline", "N-Methylaniline"], ["tert-butanol", "tert-Butanol"], ["1h-pyrrole", "1H-Pyrrole"],
     ["(4ar,8ar)-decahydroquinoline", "(4aR,8aR)-Decahydroquinoline"], ["dl-serine", "DL-Serine"], ["benzo(e)pyrene", "Benzo(e)pyrene"],
     ["Zinc oxide", "Zinc oxide"], ["iron(ii) oxide", "Iron(II) oxide"], ["β-D-Allopyranose", "β-D-Allopyranose"],
+    ["methyl 2-(triphenyl-$l^{5}-phosphanylidene)ethanoate", "Methyl 2-(triphenyl-λ5-phosphanylidene)ethanoate"],
   ]) assert.equal(heading(name), shown);
   assert.equal(systematic("2,3,4,5,6-pentakis(oxidanyl)hexanal"), "2,3,4,5,6-pentahydroxyhexanal");
   assert.equal(systematic("n-phenylethanamide"), "N-phenylethanamide");

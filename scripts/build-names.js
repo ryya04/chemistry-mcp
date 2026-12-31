@@ -114,7 +114,7 @@ async function main() {
       if (!row) {
         const drawn = REDRAWN[cid] ?? lactam(file.endsWith("large") ? smiles : usualForm(smiles));
         // A systematic name spells out the tautomer, so a redrawn one loses it.
-        row = { id: Number(cid) > 0 ? cid : "", formula, smiles: drawn, key, iupac: drawn === smiles ? systematic(iupac) : "", given: [], names: [], cas: new Set() };
+        row = { id: Number(cid) > 0 ? cid : "", formula, smiles: drawn, key, iupac: drawn === smiles ? systematic(iupac) : "", iupacRaw: iupac, given: [], names: [], cas: new Set() };
         rows.push(row);
         byKey.set(key, row);
       }
@@ -174,6 +174,11 @@ async function main() {
       const why = row.own?.has(name) ? "" : refuses(name, raw, row, info, row.all);
       if (why) refused.set(why, [...(refused.get(why) ?? []), `${raw} | ${row.given[0] ?? ""} | ${row.id}`]);
       else row.ok.set(name, raw);
+      // D/L, (+)/(-) and levo/dextro cannot be checked against a structure. So
+      // where one structure refuses such a name, it must not pass to another
+      // that only lists it as a synonym: "dextrorphan" to levorphanol.
+      const label = why && labels(name);
+      if (label && /^(opposite name|D\/L opposite|handed name|racemic name)/.test(why) && !(label.r + label.s + label.e + label.z + label.cis + label.trans)) (row.held ??= new Set()).add(name);
     }
     // "dl-Xylose" on a one-handed structure: "xylose" if the package has that too.
     const bare = row.given.map((name) => normal(name).replace(/^(dl|d|l|\(.{1,3}\)|cis|trans)-/, "")).find((name) => row.ok.has(name));
@@ -181,7 +186,7 @@ async function main() {
     const fits = (name) => row.ok.has(normal(name)) && !name.includes(";");
     const title = HEADINGS[row.id] ?? row.given.find(fits) ?? row.ok.get(bare);
     // The systematic name must pass the same rules to be shown.
-    if (row.iupac && !row.ok.has(normal(row.iupac))) row.iupac = "";
+    if (row.iupac && !row.ok.has(normal(row.iupacRaw))) row.iupac = "";
     row.title = title ?? (row.iupac || [...row.ok.values()].find((name) => fits(name) && !CAS.test(name) && !CODE.test(name)) || row.given.find((name) => row.ok.has(normal(name))));
     if (!row.title) drop(row, "no name left that fits it");
   }
@@ -194,20 +199,21 @@ async function main() {
   // a relative that only lists them as a synonym.
   const claims = new Map();
   rows.forEach((row, i) => {
-    for (const name of (row.why ? row.all : row.ok).keys()) claims.set(name, [...(claims.get(name) ?? []), i]);
+    for (const name of [...(row.why ? row.all : row.ok).keys(), ...(row.held ?? [])]) claims.set(name, [...(claims.get(name) ?? []), i]);
   });
   const names = new Map();
   const shared = [];
   for (const [name, who] of claims) {
     const pick = (test) => who.filter((i) => test(rows[i]));
-    let best = [pick((r) => r.extra), pick((r) => !r.why && r.titles.has(name)), pick((r) => !r.why && normal(r.iupac) === name)].find((list) => list.length === 1)?.[0];
+    const fits = (r) => !r.why && r.ok.has(name);
+    let best = [pick((r) => r.extra && fits(r)), pick((r) => fits(r) && r.titles.has(name)), pick((r) => fits(r) && normal(r.iupacRaw ?? "") === name)].find((list) => list.length === 1)?.[0];
     if (best === undefined && who.length === 1) best = who[0];
     if (best === undefined && new Set(who.map((i) => rows[i].key.slice(0, 14))).size === 1 && !labels(name).any) {
-      const plain = pick((r) => !r.why && r.plain);
+      const plain = pick((r) => fits(r) && r.plain);
       if (plain.length === 1) best = plain[0];
     }
     if (best === undefined) shared.push(`${name}: ${who.map((i) => rows[i].title ?? rows[i].given[0]).join(" / ")}`);
-    else if (!rows[best].why) names.set(name, best);
+    else if (fits(rows[best])) names.set(name, best);
   }
   const byId = new Map(rows.map((row, i) => [row.id, i]));
   for (const [name, cid] of Object.entries(POINTERS)) {

@@ -67,6 +67,13 @@ test("hydrogen gas is two atoms, and only when it stands alone", () => {
   assert.equal(analyse("C[HH]").formula, analyse("C").formula);
 });
 
+test("aluminium keeps exactly the hydrogens it is written with", () => {
+  for (const [smiles, formula] of [
+    ["[Al]", "Al"], ["[AlH3]", "AlH3"], ["[H][Al]([H])[H]", "AlH3"], ["[Li+].[H][Al-]([H])([H])[H]", "AlLiH4"], ["[AlH4-].[Li+]", "AlLiH4"],
+    ["[H][Al](CC(C)C)CC(C)C", "C8H19Al"], ["[Al].[AlH3]", "Al2H3"], ["[27AlH3]", "AlH3"], ["C[Al](C)C", "C3H9Al"], ["Cl[Al](Cl)Cl", "AlCl3"],
+  ]) assert.equal(analyse(smiles).formula, formula, smiles);
+});
+
 test("broken input is refused with a reason", () => {
   for (const [smiles, why] of [
     ["C1CC1(", /unclosed/], ["CC)", /unmatched/], ["C1CC", /never closed/], ["hello", /unexpected/], ["", /empty/], ["CC>>CO", /one molecule/],

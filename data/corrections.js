@@ -27,13 +27,16 @@ export const LEFT_OUT = [
   "glycogen", "vitamin b", "speed", "amyl nitrite", "hydroperoxide", "phosphocholine", "phosphorylcholine", "lauryl betaine",
   // Structures the package has in a form no textbook draws, or wrong.
   "glucosamine", "d-glucosamine", "chitosamine", "galactosamine", "hypophosphorous acid", "phosphinic acid", "arsenous acid", "dimethylglyoxime",
+  "sodium hypophosphite", "uranyl nitrate", "scyllo-inositol", "isoborneol", "isoalloxazine", "alaun [german]", "alumina fibre", "iothalamate", "diamthazole dihydrochloride",
   "3-bromo-2-methyl-propene", "humulene oxide", "2-chloro-4-fluorobenzenamine", "praseodymium phosphate", "meta nitro benzoyl chloride", "gulose", "singlet oxygen", "silver oxide", "magnetite", "edc", "2,4-dnp",
 ];
 
 // Structures the package files under the wrong name. 5283710 is the 3-epimer
 // of vitamin D3, titled cholecalciferol; 5871 is "cocaine hydrochloride" with
 // one bridgehead inverted; 5312852 is "ricinoleic acid" as (E,12S).
-export const MISLABELLED = [5283710, 5871, 5312852];
+// The rest have bridgehead stereo that cannot exist ((-)-borneol, benztropine
+// mesylate, longifolene and others).
+export const MISLABELLED = [5283710, 5871, 5312852, 10049, 61060, 61061, 8584, 9003, 6647, 71637, 71962, 73511, 10137, 3084832, 6441302, 197771, 73358, 31958, 6452089, 6452351];
 
 // PubChem CIDs the package has as an unusual tautomer, with the usual form
 // (from ChEMBL: CHEMBL42, CHEMBL451, CHEMBL715).

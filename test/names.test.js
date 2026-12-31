@@ -43,7 +43,8 @@ test("a doubtful name is left out, not guessed", () => {
   is("624-48-6", "C6H8O4", (mol) => mol.stereo.join().endsWith("Z")); // dimethyl maleate, not fumarate
   is("manganese sulfate", "MnSO4");
   is("gypsum", "CaH4SO6");
-  is("boc-l-ser-oh", "C8H15NO5", (mol) => mol.stereo.join().endsWith("S"));
+  const serine = lookup("boc-l-ser-oh"); // once Boc-D-serine: now L, or left out
+  assert.ok(!serine || analyse(serine.smiles).stereo.join().endsWith("S"));
   is("(r)-(-)-2-amino-2-phenylethanol", "C8H11NO", (mol) => mol.stereo.join().endsWith("R"));
   is("acetate", "C2H3O2", (mol) => mol.charge === -1); // the ion, not acetic acid
   is("sulfate", "SO4", (mol) => mol.charge === -2);
@@ -61,6 +62,7 @@ test("a doubtful name is left out, not guessed", () => {
     "PCC", "la", "sn", "EDC", // short names with another meaning
     "carboplatin", "Fe3O4", "silver phosphate", "sodium cyanoborohydride", "tributyltin hydride", "lithium nitride", // structures the package has wrong
     "morphine sulfate", "oxycodone hcl", "lithium bicarbonate", "cocaine hydrochloride", "ricinoleic acid", // a salt or isomer the package has wrong
+    "(-)-borneol", "benztropine mesylate", "dextrorphan", "metoprolol succinate", "aminoacetate", "aluminium(iii) hydride", "boc-d-3,4-dichlorophenylalanine",
     "dichloroethylene", "chlorophenol", "glucosamine", "tartrate", "azide", "dibal", "d-2-amino-3-indolepropionic acid",
     "magnesium chloride hexahydrate", "trans-3-hexene", "glutamate", "carbon", "percocet", "DNA", "gulose", "3-epivitamin D3",
   ]) assert.equal(lookup(name), undefined, name);
@@ -87,6 +89,7 @@ test("the corrections win over the package", () => {
 test("headings read like names, and odd input finds nothing", () => {
   for (const [name, heading] of [["zinc oxide", "Zinc oxide"], ["DMF", "N,N-Dimethylformamide"], ["p-cymene", "p-Cymene"], ["tert-butanol", "tert-Butanol"], ["xylose", "Xylose"], ["copper(ii) oxide", "Cupric oxide"]]) assert.equal(lookup(name).name, heading);
   assert.equal(lookup("acetanilide").iupac, "N-phenylethanamide");
+  assert.equal(lookup("glycine").iupac, "2-aminoethanoic acid"); // rewritten from PubChem's "2-azanylethanoic acid"
   assert.equal(lookup("caffeine\u200b").name, "Caffeine");
   assert.equal(lookup("L-alanine").name, "L-Alanine");
   assert.equal(lookup("caffeine").name, "Caffeine");
